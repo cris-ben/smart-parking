@@ -1,0 +1,381 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Smart Parking Management System</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-badge">P</div>
+        <div>
+          <h1>Smart Parking Management System</h1>
+          <p class="subtitle">Automated Entry, Exit, Live Lot Map &amp; Reports</p>
+        </div>
+      </div>
+      <div class="topbar-meta">
+        <div class="rate-pill">Car: ₹<span id="rate-car">20</span>/hr</div>
+        <div class="rate-pill">Bike: ₹<span id="rate-bike">10</span>/hr</div>
+        <div class="admin-pill" id="admin-status-pill">Admin: Locked</div>
+      </div>
+    </header>
+
+    <section class="kpi-grid" aria-label="Parking Availability Summary">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Vacant</span>
+        <strong class="kpi-value" id="kpi-total-vacant">-</strong>
+        <span class="kpi-sub" id="kpi-total-sub">of 15 spaces</span>
+      </div>
+      <div class="kpi-card kpi-car">
+        <span class="kpi-label">Car Spaces (C1–C10)</span>
+        <strong class="kpi-value" id="kpi-car-vacant">-</strong>
+        <span class="kpi-sub" id="kpi-car-sub">0 occupied</span>
+      </div>
+      <div class="kpi-card kpi-bike">
+        <span class="kpi-label">Bike Spaces (B1–B5)</span>
+        <strong class="kpi-value" id="kpi-bike-vacant">-</strong>
+        <span class="kpi-sub" id="kpi-bike-sub">0 occupied</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Currently Parked</span>
+        <strong class="kpi-value" id="kpi-occupied">-</strong>
+        <span class="kpi-sub" id="kpi-clock">--:--:--</span>
+      </div>
+    </section>
+
+    <nav class="tabs" role="tablist">
+      <button class="tab-btn active" data-tab="operations" role="tab" aria-selected="true">Operations &amp; Lot Map</button>
+      <button class="tab-btn" data-tab="search" role="tab" aria-selected="false">Search Vehicle</button>
+      <button class="tab-btn" data-tab="admin" role="tab" aria-selected="false">Admin &amp; Reports</button>
+    </nav>
+
+    <!-- TAB 1: OPERATIONS & LOT MAP -->
+    <main id="tab-operations" class="tab-panel active">
+      <div class="operations-layout">
+        <div class="forms-column">
+          <section class="card">
+            <h2>Vehicle Entry</h2>
+            <form id="entry-form" class="stack-form">
+              <label class="field">
+                <span>Vehicle Number</span>
+                <input
+                  type="text"
+                  id="entry-number"
+                  placeholder="e.g. MH12AB1234"
+                  maxlength="16"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+
+              <div class="field">
+                <span>Vehicle Type</span>
+                <div class="type-selector" role="radiogroup" aria-label="Vehicle Type">
+                  <label class="type-option">
+                    <input type="radio" name="entry-type" value="Car" checked />
+                    <span>Car (₹20/hr)</span>
+                  </label>
+                  <label class="type-option">
+                    <input type="radio" name="entry-type" value="Bike" />
+                    <span>Bike (₹10/hr)</span>
+                  </label>
+                </div>
+              </div>
+
+              <button type="submit" class="btn btn-primary">Park Vehicle</button>
+            </form>
+          </section>
+
+          <section class="card">
+            <h2>Vehicle Exit</h2>
+            <form id="exit-form" class="stack-form">
+              <label class="field">
+                <span>Vehicle Number</span>
+                <input
+                  type="text"
+                  id="exit-number"
+                  placeholder="Enter or pick parked vehicle"
+                  maxlength="16"
+                  autocomplete="off"
+                  required
+                />
+              </label>
+
+              <label class="field">
+                <span>Quick Pick Parked Vehicle</span>
+                <select id="exit-quick-select">
+                  <option value="">-- Select a parked vehicle --</option>
+                </select>
+              </label>
+
+              <button type="submit" class="btn btn-danger">Exit &amp; Generate Receipt</button>
+            </form>
+          </section>
+        </div>
+
+        <div class="map-column">
+          <section class="card">
+            <div class="card-header-row">
+              <div>
+                <h2>Live Parking Lot Map</h2>
+                <p class="muted">Click an occupied slot to prefill Vehicle Exit.</p>
+              </div>
+              <button type="button" class="btn btn-ghost" id="refresh-status-btn">Refresh</button>
+            </div>
+
+            <div class="entrance-banner">ENTRANCE</div>
+
+            <div class="lot-section">
+              <div class="lot-section-head">
+                <h3>Car Area</h3>
+                <span class="badge badge-car" id="map-car-badge">10 of 10 free</span>
+              </div>
+              <div class="slot-grid" id="car-slot-grid"></div>
+            </div>
+
+            <div class="lot-section">
+              <div class="lot-section-head">
+                <h3>Bike Area</h3>
+                <span class="badge badge-bike" id="map-bike-badge">5 of 5 free</span>
+              </div>
+              <div class="slot-grid" id="bike-slot-grid"></div>
+            </div>
+          </section>
+
+          <section class="card">
+            <h2>Currently Parked Vehicles</h2>
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Space</th>
+                    <th>Vehicle No</th>
+                    <th>Type</th>
+                    <th>Entry Time</th>
+                    <th>Duration</th>
+                    <th>Live Fee</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody id="parked-table-body">
+                  <tr><td colspan="7" class="empty-cell">No vehicles parked right now.</td></tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <!-- TAB 2: SEARCH VEHICLE -->
+    <main id="tab-search" class="tab-panel">
+      <section class="card">
+        <h2>Search Vehicle</h2>
+        <p class="muted">Check if a vehicle is currently parked and view all of its completed visits.</p>
+        <form id="search-form" class="inline-form">
+          <input
+            type="text"
+            id="search-number"
+            placeholder="Enter vehicle number (e.g. MH12AB1234)"
+            maxlength="16"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" class="btn btn-primary">Search</button>
+        </form>
+
+        <div id="search-results" class="search-results hidden">
+          <div id="search-current-card" class="status-banner"></div>
+
+          <div class="search-summary-row">
+            <h3>Past Visits (<span id="search-visits-count">0</span>)</h3>
+            <div class="total-badge">Total Paid: ₹<span id="search-total-paid">0</span></div>
+          </div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>#</th>
+                  <th>Type</th>
+                  <th>Entry Time</th>
+                  <th>Exit Time</th>
+                  <th>Hours</th>
+                  <th>Fee</th>
+                </tr>
+              </thead>
+              <tbody id="search-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- TAB 3: ADMIN & REPORTS -->
+    <main id="tab-admin" class="tab-panel">
+      <!-- Auth Gate -->
+      <section class="card auth-card" id="admin-auth-card">
+        <div id="admin-setup-view" class="hidden">
+          <h2>Set Up Admin Password</h2>
+          <p class="muted">No admin password is set yet. Create one (minimum 6 characters) to protect records and earnings reports.</p>
+          <form id="admin-setup-form" class="stack-form">
+            <label class="field">
+              <span>New Admin Password</span>
+              <input type="password" id="setup-password" minlength="6" required />
+            </label>
+            <label class="field">
+              <span>Confirm Admin Password</span>
+              <input type="password" id="setup-confirm" minlength="6" required />
+            </label>
+            <button type="submit" class="btn btn-primary">Create Password &amp; Login</button>
+          </form>
+        </div>
+
+        <div id="admin-login-view" class="hidden">
+          <h2>Admin Login</h2>
+          <p class="muted">Enter the admin password to view parking records and earnings reports.</p>
+          <form id="admin-login-form" class="stack-form">
+            <label class="field">
+              <span>Admin Password</span>
+              <input type="password" id="login-password" required />
+            </label>
+            <div class="form-note" id="login-attempts-note"></div>
+            <button type="submit" class="btn btn-primary">Login</button>
+          </form>
+        </div>
+
+        <div id="admin-damaged-view" class="hidden">
+          <h2>Admin Access Blocked</h2>
+          <p class="error-text">The <code>admin_password.txt</code> file is damaged and cannot be read. Access is denied.</p>
+        </div>
+      </section>
+
+      <!-- Admin Dashboard -->
+      <div id="admin-dashboard" class="hidden">
+        <div class="admin-toolbar card">
+          <div class="admin-subtabs">
+            <button type="button" class="subtab-btn active" data-report="records">All Parking Records</button>
+            <button type="button" class="subtab-btn" data-report="daily">Daily Earnings</button>
+            <button type="button" class="subtab-btn" data-report="monthly">Monthly Earnings</button>
+          </div>
+          <button type="button" class="btn btn-ghost" id="admin-logout-btn">Admin Logout</button>
+        </div>
+
+        <!-- Records View -->
+        <section class="card report-view active" id="report-records">
+          <div class="card-header-row">
+            <div>
+              <h2>Parking Records</h2>
+              <p class="muted">All completed stays saved in <code>parking_history.csv</code>.</p>
+            </div>
+            <div class="summary-pills">
+              <span class="total-badge">Records: <strong id="records-count">0</strong></span>
+              <span class="total-badge">Collected: ₹<strong id="records-total">0</strong></span>
+            </div>
+          </div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vehicle No</th>
+                  <th>Type</th>
+                  <th>Entry Time</th>
+                  <th>Exit Time</th>
+                  <th>Hours</th>
+                  <th>Fee</th>
+                </tr>
+              </thead>
+              <tbody id="records-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Daily Report View -->
+        <section class="card report-view" id="report-daily">
+          <div class="card-header-row">
+            <div>
+              <h2>Daily Earnings Report</h2>
+              <p class="muted">Counts vehicles that exited on the selected date.</p>
+            </div>
+            <form id="daily-form" class="inline-form compact">
+              <input type="date" id="daily-date" required />
+              <button type="submit" class="btn btn-primary">Load</button>
+            </form>
+          </div>
+
+          <div class="mini-kpi-grid" id="daily-summary"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Vehicle No</th>
+                  <th>Type</th>
+                  <th>Entry Time</th>
+                  <th>Exit Time</th>
+                  <th>Hours</th>
+                  <th>Fee</th>
+                </tr>
+              </thead>
+              <tbody id="daily-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+
+        <!-- Monthly Report View -->
+        <section class="card report-view" id="report-monthly">
+          <div class="card-header-row">
+            <div>
+              <h2>Monthly Earnings Report</h2>
+              <p class="muted">Day-by-day breakdown for the selected month.</p>
+            </div>
+            <form id="monthly-form" class="inline-form compact">
+              <input type="month" id="monthly-month" required />
+              <button type="submit" class="btn btn-primary">Load</button>
+            </form>
+          </div>
+
+          <div class="mini-kpi-grid" id="monthly-summary"></div>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>Vehicles</th>
+                  <th>Hours</th>
+                  <th>Earnings</th>
+                </tr>
+              </thead>
+              <tbody id="monthly-table-body"></tbody>
+            </table>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- Receipt Modal -->
+  <div id="receipt-modal" class="modal hidden" role="dialog" aria-modal="true" aria-labelledby="receipt-modal-title">
+    <div class="modal-backdrop" id="receipt-backdrop"></div>
+    <div class="modal-dialog">
+      <div class="modal-header no-print">
+        <h2 id="receipt-modal-title">Parking Receipt</h2>
+        <button type="button" class="btn btn-ghost" id="close-receipt-btn">Close</button>
+      </div>
+      <pre id="receipt-pre" class="receipt-pre"></pre>
+      <div class="modal-actions no-print">
+        <button type="button" class="btn btn-primary" id="print-receipt-btn">Print Receipt</button>
+        <a id="download-receipt-link" class="btn btn-ghost" href="#" download>Download .txt</a>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+========================================
+    SMART PARKING MANAGEMENT SYSTEM     
+            PARKING RECEIPT             
+========================================
+Receipt No   : R0001
+Vehicle No   : KL07BN2626
+Vehicle Type : Car
+----------------------------------------
+Entry Time   : 2026-12-10 23:16:31
+Exit Time    : 2026-12-10 23:17:05
+Time Parked  : 0 hr 0 min
+Hours Charged: 1
+Rate         : ₹20 per hour
+----------------------------------------
+TOTAL PAID   : ₹20
+========================================
+        Thank you! Drive safely.        
+========================================
